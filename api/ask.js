@@ -15,8 +15,13 @@ const POLICIES = [
 
 const STOP = new Set("the a an is are do does can i my me to of for in on and or what how when where".split(" "));
 
+function stem(word) {
+  return word.length > 3 && word.endsWith("s") ? word.slice(0, -1) : word;
+}
+
 function words(text) {
-  return text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
+  return text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+    .filter((w) => w && !STOP.has(w)).map(stem);
 }
 
 async function geminiAnswer(question, context) {
@@ -56,8 +61,11 @@ module.exports = async (req, res) => {
   const query = words(question);
   let best = null;
   for (const policy of POLICIES) {
-    const haystack = new Set(words(policy.topic + " " + policy.text));
-    const score = query.filter((w) => haystack.has(w)).length;
+    const topicWords = new Set(words(policy.topic));
+    const haystack = new Set(words(policy.text));
+    const score = query.reduce(
+      (total, w) => total + (topicWords.has(w) ? 3 : 0) + (haystack.has(w) ? 1 : 0), 0
+    );
     if (!best || score > best.score) best = { policy, score };
   }
 
