@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shop Support RAG — Anirudh Patro</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f7f5f0; color:#1c2321; font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+  header { border-bottom:1px solid #ddd6c9; background:#fffdf8; }
+  .wrap { max-width:1060px; margin:0 auto; padding:0 20px; }
+  .bar { display:flex; align-items:baseline; gap:14px; padding:16px 0; flex-wrap:wrap; }
+  .bar h1 { font-size:19px; margin:0; letter-spacing:-.01em; }
+  .bar .sub { color:#5c665f; font-size:13.5px; }
+  .bar .mode { margin-left:auto; font-size:12.5px; color:#0f766e; border:1px solid #0f766e; border-radius:4px; padding:2px 8px; }
+  main { display:grid; grid-template-columns:290px 1fr; gap:22px; padding:24px 0 40px; }
+  @media (max-width:760px){ main{grid-template-columns:1fr;} }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.07em; color:#5c665f; margin:0 0 10px; font-weight:600; }
+  .doc { background:#fffdf8; border:1px solid #ddd6c9; border-radius:6px; padding:14px 16px; margin-bottom:12px; }
+  .doc p { margin:0 0 8px; font-size:13.5px; color:#39423d; }
+  .doc .file { font:12px ui-monospace,Consolas,monospace; color:#0f766e; }
+  .pipe { font-size:13.5px; color:#39423d; }
+  .pipe li { margin-bottom:6px; }
+  .pipe code { font:12.5px ui-monospace,Consolas,monospace; background:#efe9db; padding:1px 5px; border-radius:3px; }
+  .panel { background:#fffdf8; border:1px solid #ddd6c9; border-radius:6px; display:flex; flex-direction:column; min-height:520px; }
+  #chat { flex:1; padding:18px; overflow-y:auto; }
+  .msg { max-width:82%; padding:10px 14px; border-radius:8px; margin-bottom:12px; font-size:14.5px; animation:rise .22s ease-out; }
+  .msg.user { margin-left:auto; background:#0f766e; color:#fff; border-bottom-right-radius:2px; }
+  .msg.bot { background:#f1ede2; border:1px solid #e2dac8; border-bottom-left-radius:2px; }
+  .msg .src { display:block; margin-top:8px; font:12px ui-monospace,Consolas,monospace; color:#0f766e; }
+  @keyframes rise { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+  .typing { color:#5c665f; font-size:13.5px; padding:0 18px 8px; display:none; }
+  form { display:flex; gap:10px; padding:14px; border-top:1px solid #ddd6c9; }
+  input { flex:1; padding:11px 13px; border:1px solid #c9c0ab; border-radius:6px; font:inherit; background:#fff; }
+  input:focus { outline:2px solid #0f766e; outline-offset:1px; border-color:#0f766e; }
+  button { padding:11px 20px; border:0; border-radius:6px; background:#0f766e; color:#fff; font:inherit; font-weight:600; cursor:pointer; transition:background .15s ease-out, transform .1s ease-out; }
+  button:hover { background:#0b5e57; }
+  button:active { transform:scale(.98); }
+  .chips { padding:0 18px 14px; display:flex; gap:8px; flex-wrap:wrap; }
+  .chip { background:none; border:1px solid #c9c0ab; color:#39423d; font-weight:400; padding:5px 11px; font-size:13px; border-radius:999px; }
+  .chip:hover { background:#efe9db; }
+  footer { border-top:1px solid #ddd6c9; padding:16px 0 28px; color:#5c665f; font-size:13px; }
+  footer a { color:#0f766e; }
+  @media (prefers-reduced-motion: reduce){ .msg{animation:none;} button{transition:none;} }
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="bar">
+  <h1>Shop Support RAG</h1>
+  <span class="sub">Customer questions answered from company policy documents, with sources.</span>
+  <span class="mode">demo mode</span>
+</div></div></header>
+
+<div class="wrap"><main>
+  <section>
+    <h2>Knowledge base</h2>
+    <div class="doc">
+      <p>Sample store policies: returns, shipping, cancellation, damaged items, warranty, payments, privacy.</p>
+      <span class="file">knowledge/sample-policies.txt</span>
+    </div>
+    <h2>How the real pipeline works</h2>
+    <ol class="pipe">
+      <li>Policy PDFs are split into <code>300</code>-token chunks.</li>
+      <li>Each chunk is embedded with <code>all-MiniLM-L6-v2</code> (384-dim).</li>
+      <li>Vectors are stored in <code>Pinecone</code>.</li>
+      <li>A question retrieves the top <code>4</code> matching chunks.</li>
+      <li><code>Gemini</code> answers using only those chunks, or says it does not know.</li>
+    </ol>
+    <p class="pipe">This page runs the same flow over the sample policies without API keys, so anyone can try it. The full pipeline is in <code>main.py</code> on GitHub.</p>
+  </section>
+
+  <section class="panel" aria-label="Support chat">
+    <div id="chat">
+      <div class="msg bot">Ask me about returns, shipping, warranty, payments or cancellation. I answer only from the policy documents on the left.</div>
+    </div>
+    <div class="typing" id="typing">Searching the documents…</div>
+    <div class="chips">
+      <button class="chip" type="button">What is the return policy?</button>
+      <button class="chip" type="button">How much is express delivery?</button>
+      <button class="chip" type="button">Item arrived damaged, what now?</button>
+      <button class="chip" type="button">Do you accept cash on delivery?</button>
+    </div>
+    <form id="form">
+      <input id="q" type="text" placeholder="Type a customer question…" autocomplete="off" maxlength="500">
+      <button type="submit">Ask</button>
+    </form>
+  </section>
+</main></div>
+
+<footer><div class="wrap">
+  Built by Anirudh Patro · <a href="https://github.com/anirudhpatro500-hub/shop-support-rag">Source on GitHub</a> · Demo answers come from sample policies, not a real store.
+</div></footer>
+
+<script>
+const chat = document.getElementById('chat');
+const typing = document.getElementById('typing');
+const input = document.getElementById('q');
+
+function add(text, who, source) {
+  const div = document.createElement('div');
+  div.className = 'msg ' + who;
+  div.textContent = text;
+  if (source) {
+    const s = document.createElement('span');
+    s.className = 'src';
+    s.textContent = 'source: ' + source;
+    div.appendChild(s);
+  }
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function ask(question) {
+  if (!question.trim()) return;
+  add(question, 'user');
+  input.value = '';
+  typing.style.display = 'block';
+  try {
+    const res = await fetch('/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question })
+    });
+    const data = await res.json();
+    const source = data.sources && data.sources[0]
+      ? data.sources[0].source + ' · ' + data.sources[0].topic
+      : null;
+    add(data.answer || 'Something went wrong. Try again.', 'bot', source);
+  } catch (e) {
+    add('Could not reach the demo endpoint. Check your connection and try again.', 'bot');
+  } finally {
+    typing.style.display = 'none';
+    input.focus();
+  }
+}
+
+document.getElementById('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  ask(input.value);
+});
+document.querySelectorAll('.chip').forEach((chip) =>
+  chip.addEventListener('click', () => ask(chip.textContent))
+);
+</script>
+</body>
+</html>
