@@ -6,7 +6,7 @@ Customer support answers grounded in company policy documents. Ask a question, g
 
 ## Two modes
 
-**Demo (live page).** The web page and `api/ask.js` search the sample policies in `knowledge/sample-policies.txt` and return the matching passage. No API keys needed, so anyone can try it. It is a keyword match, not the full model pipeline, and the page says so.
+**Demo (live page).** Upload your own PDF, DOCX, TXT, MD, CSV or JSON. The page reads the file in your browser, splits it into chunks, stores the index in localStorage, and answers questions from the closest chunks with the source file and page named. No API keys needed and files are not uploaded to a server. If `GOOGLE_API_KEY` is set on the deployment, `api/ask.js` sends the retrieved chunks to Gemini for a written answer instead of returning the passage.
 
 **Full pipeline (`main.py`).** The real RAG system:
 
