@@ -77,7 +77,8 @@ module.exports = async (req, res) => {
     });
   }
 
-  const context = POLICIES.map((p) => p.topic + ": " + p.text).join("\n\n");
+  const userContext = String((req.body && req.body.context) || "").slice(0, 12000);
+  const context = userContext || POLICIES.map((p) => p.topic + ": " + p.text).join("\n\n");
   const generated = await geminiAnswer(question, context).catch(() => null);
   return res.status(200).json({
     answer: generated || best.policy.text,
